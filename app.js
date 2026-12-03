@@ -158,8 +158,8 @@
         return COLORS[client.responsible] || DEFAULT_COLOR;
     }
 
-    function createPlacemark(client) {
-        const color = colorFor(client);
+    // ===== Единая функция для содержимого балуна =====
+    function buildBalloonContent(client) {
         const isSelected = state.checked.has(client.id);
         const extraBadge = client.is_extra
             ? '<div style="display:inline-block;background:#fff3e0;color:#ff6f00;font-size:10px;padding:1px 6px;border-radius:6px;margin-left:4px;">проверка адреса</div>'
@@ -167,24 +167,35 @@
         const selectedBadge = isSelected
             ? '<div style="display:inline-block;background:#000;color:#fff;font-size:10px;padding:1px 6px;border-radius:6px;margin-left:4px;">✓ выбран</div>'
             : "";
+        const header = escapeHtml(client.name) + extraBadge + selectedBadge;
+        const body =
+            "<div style='max-width:340px;'>" +
+            "<b>Адрес:</b> " + escapeHtml(client.address) + "<br>" +
+            (client.inn ? "<b>ИНН:</b> " + escapeHtml(client.inn) + "<br>" : "") +
+            (client.kkt_types.length ? "<b>Тип ККМ:</b> " + escapeHtml(client.kkt_types.join(", ")) + "<br>" : "") +
+            (client.zav_num ? "<b>Зав. номер:</b> " + escapeHtml(client.zav_num) + "<br>" : "") +
+            (client.fn_end ? "<b>Окончание ФН:</b> " + escapeHtml(client.fn_end) + "<br>" : "") +
+            (client.contact ? "<b>Контакт:</b> " + escapeHtml(client.contact) + "<br>" : "") +
+            "<hr style='margin:6px 0;'>" +
+            "<div style='font-size:11px;color:#888;'>" +
+            (isSelected
+                ? "✓ В списке выбранных. Клик по метке — снять выделение."
+                : "Клик по метке — добавить в выбранные") +
+            "</div>" +
+            "</div>";
+        return { header: header, body: body };
+    }
 
+    function createPlacemark(client) {
+        const color = colorFor(client);
+        const isSelected = state.checked.has(client.id);
+
+        const balloonContent = buildBalloonContent(client);
         const pm = new ymaps.Placemark(
             [client.lat, client.lon],
             {
-                balloonContentHeader: escapeHtml(client.name) + extraBadge + selectedBadge,
-                balloonContentBody:
-                    "<div style='max-width:320px;'>" +
-                    "<b>Адрес:</b> " + escapeHtml(client.address) + "<br>" +
-                    (client.found_address ? "<b>Найденный адрес:</b> " + escapeHtml(client.found_address) + "<br>" : "") +
-                    "<b>Ответственный:</b> " + escapeHtml(client.responsible) + "<br>" +
-                    "<b>Количество ККТ:</b> " + client.kkt_count + "<br>" +
-                    (client.kkt_types.length ? "<b>Типы ККТ:</b> " + escapeHtml(client.kkt_types.join(", ")) + "<br>" : "") +
-                    (client.contact ? "<b>Контакт:</b> " + escapeHtml(client.contact) + "<br>" : "") +
-                    "<hr style='margin:6px 0;'>" +
-                    "<div style='font-size:11px;color:#888;'>" +
-                    (isSelected ? "✓ Клиент в списке выбранных. Клик по метке снимет выделение." : "Клик по метке — добавить в выбранные") +
-                    "</div>" +
-                    "</div>",
+                balloonContentHeader: balloonContent.header,
+                balloonContentBody: balloonContent.body,
                 clusterCaption: escapeHtml(client.name),
             },
             {
@@ -220,29 +231,15 @@
             // hasBalloon:false отключает стандартный балун, поэтому открываем вручную
             // через ymaps.balloon карты, привязывая к координатам метки.
             if (ymap && ymap.balloon) {
+                const bc = buildBalloonContent(client);
                 ymap.balloon.open(
                     [client.lat, client.lon],
                     {
-                        contentHeader: escapeHtml(client.name) + extraBadge + selectedBadge,
-                        contentBody:
-                            "<div style='max-width:320px;'>" +
-                            "<b>Адрес:</b> " + escapeHtml(client.address) + "<br>" +
-                            (client.found_address ? "<b>Найденный адрес:</b> " + escapeHtml(client.found_address) + "<br>" : "") +
-                            "<b>Ответственный:</b> " + escapeHtml(client.responsible) + "<br>" +
-                            "<b>Количество ККТ:</b> " + client.kkt_count + "<br>" +
-                            (client.kkt_types.length ? "<b>Типы ККТ:</b> " + escapeHtml(client.kkt_types.join(", ")) + "<br>" : "") +
-                            (client.contact ? "<b>Контакт:</b> " + escapeHtml(client.contact) + "<br>" : "") +
-                            "<hr style='margin:6px 0;'>" +
-                            "<div style='font-size:11px;color:#888;'>" +
-                            (state.checked.has(client.id)
-                                ? "✓ Клиент в списке выбранных. Клик по метке снимет выделение."
-                                : "Клик по метке — добавить в выбранные") +
-                            "</div>" +
-                            "</div>",
+                        contentHeader: bc.header,
+                        contentBody: bc.body,
                     },
                     {
-                        closeButton: false,
-                        // Не сдвигать карту при открытии балуна
+                        closeButton: true,
                         autoPan: false,
                     }
                 );
@@ -503,27 +500,13 @@
             addMarker(client.id);
         }
         ymap.setCenter([client.lat, client.lon], 16, { duration: 400, checkZoomRange: true });
-        // Открываем балун через карту (у метки hasBalloon:false)
-        const extraBadge = client.is_extra
-            ? '<div style="display:inline-block;background:#fff3e0;color:#ff6f00;font-size:10px;padding:1px 6px;border-radius:6px;margin-left:4px;">проверка адреса</div>'
-            : "";
-        const selectedBadge = state.checked.has(client.id)
-            ? '<div style="display:inline-block;background:#000;color:#fff;font-size:10px;padding:1px 6px;border-radius:6px;margin-left:4px;">✓ выбран</div>'
-            : "";
         if (ymap.balloon) {
+            const bc = buildBalloonContent(client);
             ymap.balloon.open(
                 [client.lat, client.lon],
                 {
-                    contentHeader: escapeHtml(client.name) + extraBadge + selectedBadge,
-                    contentBody:
-                        "<div style='max-width:320px;'>" +
-                        "<b>Адрес:</b> " + escapeHtml(client.address) + "<br>" +
-                        (client.found_address ? "<b>Найденный адрес:</b> " + escapeHtml(client.found_address) + "<br>" : "") +
-                        "<b>Ответственный:</b> " + escapeHtml(client.responsible) + "<br>" +
-                        "<b>Количество ККТ:</b> " + client.kkt_count + "<br>" +
-                        (client.kkt_types.length ? "<b>Типы ККТ:</b> " + escapeHtml(client.kkt_types.join(", ")) + "<br>" : "") +
-                        (client.contact ? "<b>Контакт:</b> " + escapeHtml(client.contact) + "<br>" : "") +
-                        "</div>",
+                    contentHeader: bc.header,
+                    contentBody: bc.body,
                 },
                 { closeButton: true, autoPan: true }
             );
