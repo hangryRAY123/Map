@@ -117,6 +117,7 @@
 
     // ===== Карта =====
     let ymap = null;
+    let clusterer = null;
     function initMap() {
         if (typeof ymaps === "undefined") {
             const $map = document.getElementById("map");
@@ -140,6 +141,16 @@
                 zoom: 10,
                 controls: ["zoomControl", "fullscreenControl", "typeSelector", "rulerControl"],
             });
+            // Создаём кластеризатор для меток с одинаковыми координатами
+            clusterer = new ymaps.Clusterer({
+                clusterDisableClickZoom: false,
+                clusterOpenBalloonOnClick: true,
+                clusterBalloonPanelMaxMapArea: Infinity,
+                clusterBalloonContentLayout: "cluster#balloonCarousel",
+                gridSize: 64,
+                clusterIconColor: "#2F5496",
+            });
+            ymap.geoObjects.add(clusterer);
             // Если в URL был all=1 — показать все метки
             if (state.allMarkersOnMap) {
                 showAllMarkersOnMap();
@@ -202,11 +213,12 @@
                 // Выбранные — крупная метка с обводкой, обычные — точка
                 preset: isSelected ? "islands#circleIcon" : "islands#circleDotIcon",
                 iconColor: color,
-                // Для выбранных добавим контур
                 iconStrokeColor: isSelected ? "#000000" : "FFFFFF",
                 iconStrokeWidth: isSelected ? 3 : 1,
-                // Балун НЕ открывается автоматически по клику — мы открываем его при наведении
-                hasBalloon: false,
+                // Балун открывается по клику (внутри кластера hover не работает)
+                hasBalloon: true,
+                balloonCloseButton: true,
+                hideIconOnBalloonOpen: false,
             }
         );
 
@@ -277,47 +289,46 @@
             .replace(/"/g, "&quot;");
     }
 
-    // ===== Работа с метками =====
+    // ===== Работа с метками (через кластеризатор) =====
     function showAllMarkersOnMap() {
-        if (!ymap) return;
-        // Снимаем все метки, потом добавляем все
+        if (!ymap || !clusterer) return;
         clearAllMarkers();
+        const allPms = [];
         DATA.forEach(client => {
             const pm = createPlacemark(client);
-            ymap.geoObjects.add(pm);
+            allPms.push(pm);
             state.markers.set(client.id, pm);
         });
+        clusterer.add(allPms);
         state.allMarkersOnMap = true;
         updateBadge();
         updateKeepButton();
     }
 
     function clearAllMarkers() {
-        if (!ymap) return;
-        for (const [, pm] of state.markers) {
-            ymap.geoObjects.remove(pm);
-        }
+        if (!ymap || !clusterer) return;
+        clusterer.removeAll();
         state.markers.clear();
         updateBadge();
         updateKeepButton();
     }
 
     function addMarker(id) {
-        if (!ymap || state.markers.has(id)) return;
+        if (!ymap || !clusterer || state.markers.has(id)) return;
         const client = ID_INDEX.get(id);
         if (!client) return;
         const pm = createPlacemark(client);
-        ymap.geoObjects.add(pm);
+        clusterer.add(pm);
         state.markers.set(id, pm);
         updateBadge();
         updateKeepButton();
     }
 
     function removeMarker(id) {
-        if (!ymap) return;
+        if (!ymap || !clusterer) return;
         const pm = state.markers.get(id);
         if (pm) {
-            ymap.geoObjects.remove(pm);
+            clusterer.remove(pm);
             state.markers.delete(id);
             updateBadge();
             updateKeepButton();
