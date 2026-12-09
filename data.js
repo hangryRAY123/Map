@@ -1005,8 +1005,8 @@ window.CLIENTS_DATA = [
     "contact": "",
     "zav_num": "",
     "fn_end": "",
-    "lon": 30.348037,
-    "lat": 59.941443
+    "lon": 30.3489913,
+    "lat": 59.8538248
   },
   {
     "id": 57,
