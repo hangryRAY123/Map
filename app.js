@@ -188,11 +188,6 @@
             (client.fn_end ? "<b>Окончание ФН:</b> " + escapeHtml(client.fn_end) + "<br>" : "") +
             (client.contact ? "<b>Контакт:</b> " + escapeHtml(client.contact) + "<br>" : "") +
             "<hr style='margin:6px 0;'>" +
-            "<div style='font-size:11px;color:#888;'>" +
-            (isSelected
-                ? "✓ В списке выбранных. Клик по метке — снять выделение."
-                : "Клик по метке — добавить в выбранные") +
-            "</div>" +
             "</div>";
         return { header: header, body: body };
     }
@@ -270,13 +265,13 @@
         pm.events.add("mouseenter", openBalloonHover);
         pm.events.add("mouseleave", scheduleCloseBalloon);
 
-        // Клик по метке — добавить/снять выделение (балун уже открыт при наведении)
-        pm.events.add("click", () => {
-            const newChecked = !state.checked.has(client.id);
-            toggleChecked(client.id, newChecked);
-            // После клика обновим содержимое балуна (он открыт при наведении)
-            setTimeout(openBalloonHover, 0);
-        });
+        // Клик по метке — ВРЕМЕННО ОТКЛЮЧЁН (функционал «добавить в выбранные»)
+        // Выбор клиента теперь только через чекбокс в списке
+        // pm.events.add("click", () => {
+        //     const newChecked = !state.checked.has(client.id);
+        //     toggleChecked(client.id, newChecked);
+        //     setTimeout(openBalloonHover, 0);
+        // });
         return pm;
     }
 
